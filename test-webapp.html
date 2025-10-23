@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Analyzer - CORS Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .upload-area {
+            border: 2px dashed #ddd;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            transition: border-color 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #007bff;
+        }
+        .upload-area.dragover {
+            border-color: #007bff;
+            background-color: #f8f9fa;
+        }
+        input[type="file"] {
+            margin: 10px 0;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .config-section {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .config-section label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .config-section input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            box-sizing: border-box;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            display: none;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.loading {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .results {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .results pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .preview {
+            max-width: 300px;
+            max-height: 300px;
+            margin: 10px auto;
+            display: block;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧾 Invoice Analyzer - CORS Test</h1>
+        
+        <div class="config-section">
+            <label for="serviceUrl">Service URL:</label>
+            <input type="url" id="serviceUrl" value="https://image-analyzer-cors-545188726513.asia-south1.run.app" placeholder="Enter your Cloud Run service URL">
+        </div>
+
+        <div class="upload-area" id="uploadArea">
+            <p>📁 Drop an invoice image here or click to select</p>
+            <input type="file" id="fileInput" accept="image/*">
+            <button onclick="document.getElementById('fileInput').click()">Choose File</button>
+        </div>
+
+        <div id="imagePreview"></div>
+
+        <button id="analyzeBtn" onclick="analyzeImage()" disabled>🔍 Analyze Invoice</button>
+
+        <div id="status" class="status"></div>
+
+        <div id="results" class="results" style="display: none;">
+            <h3>📋 Analysis Results:</h3>
+            <pre id="resultContent"></pre>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+
+        // File input handling
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            handleFileSelect(e.target.files[0]);
+        });
+
+        // Drag and drop handling
+        const uploadArea = document.getElementById('uploadArea');
+        
+        uploadArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showStatus('Please select a valid image file.', 'error');
+                return;
+            }
+
+            selectedFile = file;
+            document.getElementById('analyzeBtn').disabled = false;
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const preview = document.getElementById('imagePreview');
+                preview.innerHTML = `<img src="${e.target.result}" class="preview" alt="Preview">`;
+            };
+            reader.readAsDataURL(file);
+
+            showStatus(`File selected: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`, 'success');
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+        }
+
+        function hideResults() {
+            document.getElementById('results').style.display = 'none';
+        }
+
+        function showResults(data) {
+            const results = document.getElementById('results');
+            const content = document.getElementById('resultContent');
+            content.textContent = JSON.stringify(data, null, 2);
+            results.style.display = 'block';
+        }
+
+        async function analyzeImage() {
+            if (!selectedFile) {
+                showStatus('Please select an image first.', 'error');
+                return;
+            }
+
+            const serviceUrl = document.getElementById('serviceUrl').value.trim();
+            if (!serviceUrl) {
+                showStatus('Please enter a service URL.', 'error');
+                return;
+            }
+
+            document.getElementById('analyzeBtn').disabled = true;
+            showStatus('🔄 Analyzing image... This may take a few seconds.', 'loading');
+            hideResults();
+
+            try {
+                // Convert file to base64
+                const base64 = await fileToBase64(selectedFile);
+                
+                // Prepare the request
+                const requestData = {
+                    image: base64,
+                    filename: selectedFile.name
+                };
+
+                // Make the API call
+                const response = await fetch(`${serviceUrl}/analyze-image`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Origin': window.location.origin
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`HTTP ${response.status}: ${errorData.error || 'Unknown error'}`);
+                }
+
+                const result = await response.json();
+                
+                showStatus('✅ Analysis completed successfully!', 'success');
+                showResults(result);
+
+                // Log the OpenAI response content if available
+                if (result.openai_response && result.openai_response.success) {
+                    console.log('OpenAI Response:', result.openai_response.content);
+                }
+
+            } catch (error) {
+                console.error('Analysis error:', error);
+                showStatus(`❌ Error: ${error.message}`, 'error');
+            } finally {
+                document.getElementById('analyzeBtn').disabled = false;
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => {
+                    // Remove the data URL prefix to get just the base64 string
+                    const base64 = reader.result.split(',')[1];
+                    resolve(base64);
+                };
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // Test connection on page load
+        window.addEventListener('load', async function() {
+            const serviceUrl = document.getElementById('serviceUrl').value.trim();
+            if (serviceUrl) {
+                try {
+                    const response = await fetch(`${serviceUrl}/health`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        showStatus(`🟢 Connected to service (${data.status})`, 'success');
+                    } else {
+                        showStatus('🟡 Service URL may be incorrect - please verify', 'error');
+                    }
+                } catch (error) {
+                    showStatus('🔴 Cannot connect to service - please check URL and CORS configuration', 'error');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
